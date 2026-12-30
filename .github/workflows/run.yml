@@ -9,7 +9,7 @@ on:
 jobs:
   run:
     runs-on: ubuntu-latest
-    # تایمر سایت تا ۲۰ دقیقه میره + چند تلاش برای چک امنیتی
+    # تایمر سایت ۲۰ دقیقه‌ست + زمان گرفتن تیکت با Notte
     timeout-minutes: 50
 
     steps:
@@ -19,22 +19,42 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install dependencies
-        run: |
-          pip install -r requirements.txt
-          patchright install --with-deps chromium chrome
-
       - name: Runner IP (diagnostic)
         run: curl -s -m 10 https://ipinfo.io/json || true
 
-      - name: Run bot
+      - name: Check Notte key
+        id: mode
+        env:
+          NOTTE_API_KEY: ${{ secrets.NOTTE_API_KEY }}
+        run: |
+          if [ -n "$NOTTE_API_KEY" ]; then
+            echo "use=notte" >> "$GITHUB_OUTPUT"
+          else
+            echo "use=local" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install Notte CLI
+        if: steps.mode.outputs.use == 'notte'
+        run: curl -fsSL https://notte.cc/install-cli.sh | sh
+
+      - name: Notte: get ticket -> wait -> submit
+        if: steps.mode.outputs.use == 'notte'
         env:
           TARGET_LINK: ${{ secrets.TARGET_LINK }}
-          # اختیاری: پروکسی مسکونی/موبایل برای وقتی IP رانر گیت‌هاب فیل میشه
+          NOTTE_API_KEY: ${{ secrets.NOTTE_API_KEY }}
+        run: python notte_flow.py
+
+      - name: Fallback: local browser (needs clean runner/proxy IP)
+        if: steps.mode.outputs.use == 'local'
+        env:
+          TARGET_LINK: ${{ secrets.TARGET_LINK }}
           PROXY_SERVER: ${{ secrets.PROXY_SERVER }}
           PROXY_USERNAME: ${{ secrets.PROXY_USERNAME }}
           PROXY_PASSWORD: ${{ secrets.PROXY_PASSWORD }}
-        run: xvfb-run -a python main.py
+        run: |
+          pip install -r requirements.txt
+          patchright install --with-deps chromium chrome
+          xvfb-run -a python main.py
 
       - name: Upload debug screenshots
         if: always()
