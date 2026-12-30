@@ -14,6 +14,10 @@ CAPTCHA_WAIT = int(os.getenv("CAPTCHA_WAIT", "75"))
 TIMER_MAX = int(os.getenv("TIMER_MAX", "1500"))
 CLICK_DELAY = int(os.getenv("CLICK_DELAY", "8"))
 HEADLESS = os.getenv("HEADLESS", "0") == "1"
+PROXY_SERVER = os.getenv("PROXY_SERVER", "").strip()
+PROXY_USERNAME = os.getenv("PROXY_USERNAME", "").strip()
+PROXY_PASSWORD = os.getenv("PROXY_PASSWORD", "").strip()
+STOP_ON = ("30 minutes", "30 Minutes", "Daily", "funds", "balance", "rate")
 
 
 def log(msg):
@@ -120,6 +124,16 @@ def status(page):
     return st
 
 
+def proxy_cfg():
+    if not PROXY_SERVER:
+        return None
+    cfg = {"server": PROXY_SERVER}
+    if PROXY_USERNAME:
+        cfg["username"] = PROXY_USERNAME
+        cfg["password"] = PROXY_PASSWORD
+    return cfg
+
+
 def launch(p):
     args = [
         "--no-sandbox",
@@ -129,12 +143,16 @@ def launch(p):
         "--disable-background-timer-throttling",
         "--window-size=1366,900",
     ]
+    proxy = proxy_cfg()
+    if proxy:
+        log(f"پروکسی فعال: {proxy['server']}")
     last = ""
     for ch in ("chrome", "chromium"):
         tmp = os.path.join(tempfile.gettempdir(), f"tb-profile-{ch}")
         try:
             ctx = p.chromium.launch_persistent_context(
-                tmp, channel=ch, headless=HEADLESS, viewport=None, args=args)
+                tmp, channel=ch, headless=HEADLESS, viewport=None,
+                args=args, proxy=proxy)
             log(f"مرورگر بالا اومد: {ch}")
             return ctx
         except Exception as exc:
@@ -178,6 +196,8 @@ def attempt(ctx, n):
             if st["err"]:
                 log(f"خطای ویجت: {st['err_text']}")
                 shot(page, n, "captcha")
+                if any(k in st["err_text"] for k in STOP_ON):
+                    return "done", st["err_text"]
                 return "retry", st["err_text"]
             if (not clicked
                     and time.time() - clicked_get >= CLICK_DELAY
@@ -222,6 +242,8 @@ def attempt(ctx, n):
             if st["err"]:
                 log(f"خطا وسط تایمر: {st['err_text']}")
                 shot(page, n, "timer")
+                if any(k in st["err_text"] for k in STOP_ON):
+                    return "done", st["err_text"]
                 return "retry", st["err_text"]
             time.sleep(1)
 
@@ -242,8 +264,7 @@ def attempt(ctx, n):
         if res == "error":
             log(f"سرور خطا داد: {st['msg']}")
             shot(page, n, "submit")
-            if any(k in st["msg"] for k in
-                   ("Daily", "funds", "balance", "30 Minutes", "Completed", "rate")):
+            if any(k in st["msg"] for k in STOP_ON + ("Completed",)):
                 return "done", st["msg"]
             return "retry", st["msg"]
         log("پاسخ ثبت سفارش نیومد.")

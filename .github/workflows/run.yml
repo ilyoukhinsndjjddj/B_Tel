@@ -22,11 +22,15 @@ jobs:
       - name: Install dependencies
         run: |
           pip install -r requirements.txt
-          patchright install --with-deps chromium
+          patchright install --with-deps chromium chrome
 
       - name: Run bot
         env:
           TARGET_LINK: ${{ secrets.TARGET_LINK }}
+          # اختیاری: پروکسی مسکونی/موبایل برای وقتی IP رانر گیت‌هاب فیل میشه
+          PROXY_SERVER: ${{ secrets.PROXY_SERVER }}
+          PROXY_USERNAME: ${{ secrets.PROXY_USERNAME }}
+          PROXY_PASSWORD: ${{ secrets.PROXY_PASSWORD }}
         run: xvfb-run -a python main.py
 
       - name: Upload debug screenshots
