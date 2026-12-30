@@ -24,6 +24,9 @@ jobs:
           pip install -r requirements.txt
           patchright install --with-deps chromium chrome
 
+      - name: Runner IP (diagnostic)
+        run: curl -s -m 10 https://ipinfo.io/json || true
+
       - name: Run bot
         env:
           TARGET_LINK: ${{ secrets.TARGET_LINK }}

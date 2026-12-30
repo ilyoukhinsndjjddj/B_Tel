@@ -24,6 +24,8 @@ def log(msg):
     print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
 
 
+
+
 def shot(page, n, tag):
     try:
         os.makedirs("debug", exist_ok=True)
@@ -166,6 +168,8 @@ def attempt(ctx, n):
     api = []
 
     def on_resp(resp):
+        if "challenges.cloudflare.com" in resp.url:
+            log(f"Turnstile HTTP {resp.status}: {resp.url[:140]}")
         if "/api/" in resp.url and not resp.url.endswith(("style.css", ".js")):
             try:
                 body = resp.text()[:200]
@@ -173,7 +177,18 @@ def attempt(ctx, n):
                 body = "?"
             api.append((resp.status, resp.url.rsplit("/api/", 1)[-1], body))
 
+    def on_console(msg):
+        txt = msg.text
+        if txt.startswith("TS_EVT") or "urnstile" in txt.lower():
+            log(f"console[{msg.type}]: {txt[:300]}")
+
+    def on_fail(req):
+        if "cloudflare" in req.url or "turnstile" in req.url.lower():
+            log(f"درخواست ناموفق: {req.url[:140]} {req.failure}")
+
     page.on("response", on_resp)
+    page.on("console", on_console)
+    page.on("requestfailed", on_fail)
     try:
         log(f"تلاش {n}/{ATTEMPTS}: باز کردن صفحه...")
         page.goto(SITE, wait_until="domcontentloaded", timeout=60000)

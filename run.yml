@@ -1,0 +1,46 @@
+name: run-timer-bot
+
+on:
+  schedule:
+    # هر ۲ ساعت یکبار (به وقت UTC)
+    - cron: '5 */2 * * *'
+  workflow_dispatch:
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    # تایمر سایت تا ۲۰ دقیقه میره + چند تلاش برای چک امنیتی
+    timeout-minutes: 50
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          patchright install --with-deps chromium chrome
+
+      - name: Runner IP (diagnostic)
+        run: curl -s -m 10 https://ipinfo.io/json || true
+
+      - name: Run bot
+        env:
+          TARGET_LINK: ${{ secrets.TARGET_LINK }}
+          # اختیاری: پروکسی مسکونی/موبایل برای وقتی IP رانر گیت‌هاب فیل میشه
+          PROXY_SERVER: ${{ secrets.PROXY_SERVER }}
+          PROXY_USERNAME: ${{ secrets.PROXY_USERNAME }}
+          PROXY_PASSWORD: ${{ secrets.PROXY_PASSWORD }}
+        run: xvfb-run -a python main.py
+
+      - name: Upload debug screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-screenshots
+          path: debug/
+          if-no-files-found: ignore
+          retention-days: 7
