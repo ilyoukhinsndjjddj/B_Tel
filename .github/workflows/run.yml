@@ -37,14 +37,14 @@ jobs:
         if: steps.mode.outputs.use == 'notte'
         run: curl -fsSL https://notte.cc/install-cli.sh | sh
 
-      - name: Notte: get ticket -> wait -> submit
+      - name: "Notte: get ticket -> wait -> submit"
         if: steps.mode.outputs.use == 'notte'
         env:
           TARGET_LINK: ${{ secrets.TARGET_LINK }}
           NOTTE_API_KEY: ${{ secrets.NOTTE_API_KEY }}
         run: python notte_flow.py
 
-      - name: Fallback: local browser (needs clean runner/proxy IP)
+      - name: "Fallback: local browser (needs clean runner/proxy IP)"
         if: steps.mode.outputs.use == 'local'
         env:
           TARGET_LINK: ${{ secrets.TARGET_LINK }}
